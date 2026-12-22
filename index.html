@@ -138,6 +138,7 @@ dialog textarea{width:100%;font:inherit;border:1px solid var(--line);border-radi
 .pin{width:32px;height:32px;border-radius:50%;background:#fff;border:5px solid var(--day);display:grid;place-items:center;font:700 13px/1 sans-serif;color:var(--ink);box-shadow:0 2px 6px #0004}
 #tabs{display:none}
 dialog{border:0;border-radius:14px;padding:24px;width:min(440px,calc(100vw - 32px));color:var(--ink);box-shadow:0 20px 60px #16233b55}
+#dGuide h3{font-size:16px;margin:20px 0 4px}#dGuide ol{margin:8px 0;padding-left:22px;font-size:15px}#dGuide li{margin-bottom:6px}
 dialog::backdrop{background:#16233b80}
 dialog form{display:grid;gap:14px}
 dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
@@ -250,10 +251,20 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14p
  <label>항목<input name="name" required maxlength="40" placeholder="예: 왕복 항공권"></label><div class="costs"><label>금액<input name="amt" required inputmode="decimal" autocomplete="off" maxlength="14"></label><label>통화<select name="cur"></select></label><button class="main">추가</button></div><p class="err" hidden></p></form>
  <div id="rates"></div><div class="end" style="margin-top:18px"><button data-close>닫기</button></div></dialog>
 <dialog id="dKey"><form method="dialog" id="fKey"><h2>구글 지도 키</h2>
- <label>발급받은 키<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="여기에 붙여넣기"></label>
+ <label>구글 지도 키<input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="여기에 붙여넣기"></label>
  <label>항공편·일본 대중교통 조회 키 (선택, RapidAPI)<input name="air" type="password" autocomplete="off" spellcheck="false"></label>
  <p class="hint">키는 이 브라우저에만 저장되고 지도와 항공편을 부를 때만 쓰여요. 백업 파일에는 들어가지 않아요.</p>
- <div class="end"><button type="button" data-close>취소</button><button class="main">저장</button></div></form></dialog>
+ <div class="end"><button type="button" class="plain" data-act="guide" style="margin-right:auto">키 받는 방법</button><button type="button" data-close>취소</button><button class="main">저장</button></div></form></dialog>
+<dialog id="dGuide" class="wide"><h2>지도 키 받는 방법</h2>
+ <p class="hint" style="margin-top:6px">일정을 보고 고치는 건 키 없이도 돼요. 키를 넣으면 앱 안에 지도가 나오고 작은 가게까지 찾을 수 있어요. 각자 자기 키를 받아 쓰고, 한 번만 넣으면 돼요.</p>
+ <h3>1. 구글 지도 키</h3><p class="hint">무료이고 카드 등록이 필요 없어요. 회사나 학교 계정 말고 개인 구글 계정(@gmail.com)으로 받으세요.</p>
+ <ol><li><a href="https://developers.google.com/maps/demo-key?hl=ko" target="_blank" rel="noopener">구글 지도 데모 키 페이지</a>를 열고 구글 계정으로 로그인해요.</li><li><b>데모 키 가져오기</b>를 누르고 약관에 동의해요.</li><li>화면에 나온 키를 복사해요. 창을 닫았다면 구글이 보낸 메일에서 찾는 방법을 볼 수 있어요.</li><li>아래 <b>키 넣으러 가기</b>를 눌러 ‘구글 지도 키’ 칸에 붙여넣고 저장해요.</li></ol>
+ <p class="hint">카드 등록 화면이 나오면 다른 종류의 키로 들어간 거예요. 뒤로 가서 데모 키 페이지부터 다시 해주세요. 하루 사용량을 넘으면 요금 없이 다음 날까지 멈춰요.</p>
+ <h3>2. 항공편·일본 대중교통 키 (선택)</h3><p class="hint">편명으로 시간을 채우거나 일본 전철 경로를 자동으로 찾을 때만 필요해요.</p>
+ <ol><li><a href="https://rapidapi.com" target="_blank" rel="noopener">RapidAPI</a>에 가입해요.</li><li><b>NAVITIME Route(totalnavi)</b>를 검색해 <b>Basic($0.00)</b>을 신청해요. 항공편도 쓰려면 <b>AeroDataBox</b>도 같은 방법으로 신청해요.</li><li><b>Authorization</b> 탭의 <b>X-RapidAPI-Key</b>를 복사해요. 두 서비스가 같은 키를 써요.</li><li>아래 버튼을 눌러 ‘항공편·일본 대중교통 조회 키’ 칸에 붙여넣고 저장해요.</li></ol>
+ <p class="hint">카드 등록을 요구할 수 있어요. 금액이 $0.00인지, 한도에 Hard Limit이라고 적혀 있는지 꼭 확인하세요.</p>
+ <h3>키는 어디에 저장되나요?</h3><p class="hint">이 기기의 이 브라우저에만 저장돼요. 일정을 공유해도 키는 함께 가지 않아요. 키를 다른 사람에게 보내거나 인터넷에 올리지 마세요.</p>
+ <div class="end" style="margin-top:18px"><button data-close>닫기</button><button class="main" data-act="keyFromGuide">키 넣으러 가기</button></div></dialog>
 <dialog id="dPin"><form method="dialog" id="fPin"><h2>이 위치를 직접 추가</h2>
  <label>장소 이름<input name="name" required maxlength="80"></label>
  <label>추가할 날짜<select name="day"></select></label>
@@ -301,7 +312,7 @@ function ask(t,b,y){const d=$('#dAsk');$('#askT').textContent=t;$('#askB').textC
 /* ---------- 화면 ---------- */
 function renderHome(){
  $('#home').innerHTML=`<div class="top"><h1>여행 일정표</h1><button class="plain" data-act="key">지도 키 설정</button><button class="main" data-act="new">새 여행</button></div>`+
- (get(KEY)?'':`<div class="notice"><span>구글 지도 키가 없어도 일정을 만들 수 있어요. 키를 넣으면 지도가 나오고 장소를 더 잘 찾아요.</span><button data-act="key">키 넣기</button></div>`)+
+ (get(KEY)?'':`<div class="notice"><span>구글 지도 키를 넣으면 지도가 나오고 장소를 더 잘 찾아요. 무료로 받을 수 있어요.</span><span style="display:flex;gap:6px"><button data-act="guide">받는 방법</button><button data-act="key">키 넣기</button></span></div>`)+
  (db.trips.length?[...db.trips].sort((a,b)=>a.start<b.start?1:-1).map(t=>`<button class="trip" data-act="open" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.city)} · ${range(t)} · 장소 ${t.days.reduce((n,d)=>n+d.items.filter(isPlace).length,0)}곳</span><div class="stripe">${t.days.map((_,i)=>`<i style="background:${color(i)}"></i>`).join('')}</div></button>`).join(''):`<div class="empty">아직 만든 여행이 없어요.<br>‘새 여행’을 눌러 지방과 항공편부터 정해보세요.</div>`)+
  `<div class="foot"><button class="plain" data-act="codeIn">코드로 불러오기</button><button class="plain" data-act="export">백업 파일 저장</button><button class="plain" data-act="import">백업 불러오기</button></div><p class="hint" style="margin-top:12px">신칸센 선로: 일본 국토교통성 국토수치정보(철도 데이터)를 가공해 만들었어요.</p>`;
 }
@@ -554,7 +565,7 @@ const targets=()=>dayOpts(addTo?-1:addDay)+trip.days.flatMap((d,i)=>d.items.filt
 function add(p,i){const x={id:uid(),pid:'',name:'',addr:'',type:'',time:'',memo:'',...p},w0=typeof i==='string'&&where(i.slice(2));(w0?w0.p.options:trip.days[+i].items).push(x);save();render();draw(false);toast(`${w0?(w0.p.title||'선택지')+' 후보':+i+1+'일차'}에 ‘${x.name}’을(를) 추가했어요.`,()=>{const w=trip&&where(x.id);if(w){w.items.splice(w.n,1);save();render();draw(false)}})}
 
 /* ---------- 구글 지도 ---------- */
-function msg(t,btn){$('#mapmsg').hidden=!t;$('#mapmsg').innerHTML=t?`<span>${esc(t)}</span>${btn?'<button data-act="key">지도 키 설정</button>':''}`:''}
+function msg(t,btn){$('#mapmsg').hidden=!t;$('#mapmsg').innerHTML=t?`<span>${esc(t)}</span>${btn?'<span style="display:flex;gap:8px"><button data-act="guide">키 받는 방법</button><button class="main" data-act="key">키 넣기</button></span>':''}`:''}
 window.gm_authFailure=()=>{mapState='fail';msg('구글이 이 키를 받아주지 않았어요.\n키를 끝까지 복사했는지 확인하고 다시 넣어주세요.',true)};
 let loading;
 function loadGoogle(){if(window.PREVIEW){lib=PREVIEW.lib;return Promise.resolve()}return loading??=new Promise((ok,no)=>{const s=document.createElement('script');window.__gready=ok;s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(get(KEY))}&v=weekly&loading=async&language=ko&callback=__gready`;s.onerror=()=>{loading=null;s.remove();no(Error(window.top!==window?'지금은 채팅 미리보기 창이라 구글 지도에 연결할 수 없어요. 파일을 내려받아 크롬에서 열어주세요.':'구글 지도에 연결하지 못했어요. 인터넷 연결이나 광고 차단 프로그램을 확인해주세요.'))};document.head.append(s)}).then(async()=>{const [m,k,p,c]=await Promise.all(['maps','marker','places','core'].map(n=>google.maps.importLibrary(n)));lib={...m,...k,...p,...c}})}
@@ -832,6 +843,7 @@ const acts={
  shareSend:async()=>{try{await navigator.share({title:trip.title,url:await shareUrl()})}catch(e){if(e.name!=='AbortError')$('#shMsg').textContent='보내기 창을 열지 못했어요. 링크 복사를 써주세요.'}},
  keepShared:()=>{const t={...sharedTrip,id:uid()};if(mineLike(sharedTrip))delete t.sid;db.trips.push(t);save();endShared();openTrip(t.id);toast('내 여행에 저장했어요. 여기서 고쳐도 보낸 사람의 일정은 바뀌지 않아요.')},
  applyShared:()=>{const o=mineLike(sharedTrip);if(!o)return acts.keepShared();const m=mergeMine(sharedTrip,o);db.trips[db.trips.indexOf(o)]=m;save();endShared();openTrip(m.id);toast('받은 일정을 반영했어요.',()=>{const i=db.trips.indexOf(m);if(i<0)return;db.trips[i]=o;save();if(trip===m)openTrip(o.id);else if(!trip)renderHome()})},
+ guide:()=>{if($('#dKey').open)$('#dKey').close();$('#dGuide').showModal();$('#dGuide').scrollTop=0;document.activeElement.blur()},keyFromGuide:()=>{$('#dGuide').close();acts.key()},
  codeIn:()=>{$('#dShare').close();const f=$('#fCode');f.reset();f.querySelector('.err').hidden=true;$('#dCode').showModal()},
  shareCode:async()=>copy(`[여행 일정표] ${trip.title}\n여행 일정표의 ‘코드로 불러오기’에 이 메시지를 통째로 붙여넣으세요.\n\nTRIP:${await pack(shareNow())}.`,'코드를 복사했어요. 카카오톡 같은 곳에 붙여넣으세요.'),
  leaveShared:()=>{endShared();goHome()},
