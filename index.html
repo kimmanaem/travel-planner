@@ -389,7 +389,8 @@ function legBody(l){const {a,b,A,B,i}=legs[l],m=modeOf(A,B),r=routeOf(A,B,m,i),k
   if(r.pass)h+=`<p class="${r.cover==='none'?'':'ok'}">${r.cover==='full'?`${esc(r.pass)}로 모두 탈 수 있어요.`:r.cover==='part'?`${esc(r.pass)}로 일부 구간을 탈 수 있어요.${r.extra?` 추가 요금은 ${esc(r.extra)}이에요.`:''}`:`${esc(r.pass)}로 탈 수 있는 경로를 찾지 못했어요.`}${Number(r.fast)>0&&r.fast<r.min?` 가장 빠른 경로는 ${dur(Number(r.fast))}이에요.`:''}</p>`;
   if(r.note)h+=`<p>${esc(r.note)}</p>`;
   const src=(r.sources||[]).filter(x=>/^https?:\/\//.test(x.url)).slice(0,2);if(src.length)h+=`<p>${src.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(String(x.title||'출처').slice(0,30))}</a>`).join(' ')}</p>`;
-  if(own&&r.line==='none'&&!window.PREVIEW&&inJapan(A)&&inJapan(B))h+='<p>이 열차의 선로를 찾지 못해 지도에는 직선으로 표시돼요.</p>';
+  if(own&&isBus(r.text)&&!window.PREVIEW&&roads.get(key))h+=`<p>${roads.get(key).length?'지도에는 찻길을 따라 대략 그려요. 실제 버스 노선과 다를 수 있어요.':'찻길을 찾지 못해 지도에는 직선으로 표시돼요.'}</p>`;
+  if(own&&!isBus(r.text)&&r.line==='none'&&!window.PREVIEW&&inJapan(A)&&inJapan(B))h+='<p>이 열차의 선로를 찾지 못해 지도에는 직선으로 표시돼요.</p>';
   if(m==='transit'&&!own&&st?.s!=='load')h+=`<button class="go" data-act="route" data-l="${l}">다시 찾기</button>`}
  if(st?.s==='load')h='<p>빠른 경로를 찾고 있어요.</p>';
  else if(st?.s==='err')h+=r?.est?'<p>실제 경로를 받지 못해 거리로 어림한 시간이에요.</p>':`<p class="late">${esc(st.msg)}</p>${r?'':`<button class="go" data-act="route" data-l="${l}">다시 찾기</button>`}`;
@@ -413,8 +414,9 @@ async function findRoute(l){const {a,A,B,i}=legs[l],t=trip,m=modeOf(A,B),k=rkey(
 /* 웹 버전은 일정을 넣으면 바로 찾는다. 미리보기는 클로드 사용량을 쓰므로 누를 때만 찾는다 */
 const redone=new Set();
 function autoRoutes(){legs.forEach((x,l)=>{const me=mineOf(x.A,x.B);if(me?.on&&modeOf(x.A,x.B)==='transit'&&SHIN_KO.test(me.text)&&(me.v!==2||!me.line)&&(window.PREVIEW||!get(AIR))){delete me.line;mineShape(l)}});
+ if(map&&!window.PREVIEW)legs.forEach((x,l)=>{const me=mineOf(x.A,x.B);if(me?.on&&modeOf(x.A,x.B)==='transit'&&isBus(me.text))busRoad(l)});
  if(window.PREVIEW||!map&&!get(AIR))return;legs.forEach((x,l)=>{const m=modeOf(x.A,x.B),k=rkey(x.A,x.B,m,x.i),jp=m==='transit'&&inJapan(x.A)&&inJapan(x.B),r=routeOf(x.A,x.B,m,x.i);
-  if(jp&&get(AIR)&&r&&r===mineOf(x.A,x.B)){if((!r.line||r.line==='wait'||r.v!==2&&r.line!=='rail'||r.v!==2&&SHIN_KO.test(r.text))&&!redone.has(k)){redone.add(k);delete r.line;mineShape(l)}return}
+  if(jp&&get(AIR)&&r&&r===mineOf(x.A,x.B)){if(isBus(r.text))return;if((!r.line||r.line==='wait'||r.v!==2&&r.line!=='rail'||r.v!==2&&SHIN_KO.test(r.text))&&!redone.has(k)){redone.add(k);delete r.line;mineShape(l)}return}
   /* 선로 모양 없이 저장된 예전 결과는 한 번만 다시 찾는다 */
   if(jp&&get(AIR)&&r&&(r.shape===undefined||r.v!==2&&SHIN_JA.test(r.text))&&!redone.has(k)){redone.add(k);findRoute(l);return}
   if(!r&&!legState.has(k)&&(jp?get(AIR):map))findRoute(l)})}
@@ -459,6 +461,12 @@ function railPath(it){const pts=(it.shapes?.features||[]).flatMap(f=>f.geometry?
  const own=pts.length>2,full=fillShin(it,own?pts:it.sections.map(at).filter(Boolean));return{v:2,shape:own||full.length>it.sections.length,path:full.length>2?thin(full):full}}
 /* 한도(1분당 횟수)를 넘지 않게 한 번에 하나씩 */
 function inTurn(f){const job=line.then(f);line=job.catch(()=>{}).then(()=>new Promise(z=>setTimeout(z,1100)));return job}
+/* 직접 넣은 버스는 구글 자동차 길을 빌려 그린다. 구글 결과라 이번 접속 동안만 들고 있는다 */
+const isBus=t=>/버스|バス|\bbus\b/i.test(t)&&!SHIN_KO.test(t)&&!TRAIN.some(([re])=>re.test(t)), roads=new Map();
+const lineOf=(p,q,i)=>{const r=routeOf(p,q,undefined,i);return r?.path||(r&&r===mineOf(p,q)&&isBus(r.text)?roads.get(pair(p,q)):null)};
+async function busRoad(l){const {A,B}=legs[l],t=trip,k=pair(A,B);if(roads.has(k))return;roads.set(k,null);
+ try{const x=await byGoogle(A,B,'car');roads.set(k,x?.path?.length>1?x.path:[])}catch(e){console.error(e);roads.set(k,[])}
+ if(trip===t){drawLegs();draw(false)}}
 /* 직접 넣은 열차가 NAVITIME 경로에 있으면 그 선로를 지도에 그린다 */
 async function mineShape(l){const {a,A,B,i}=legs[l],t=trip,me=mineOf(A,B);if(!me||me.line)return;me.line='wait';me.v=2;const shin=SHIN_KO.test(me.text);
  let words=TRAIN.filter(([re])=>re.test(me.text)).map(x=>x[1]).concat(me.text.split(/[→>,·+\s]+/).filter(w=>/[\u3040-\u30ff\u4e00-\u9fff]/.test(w)));
@@ -581,7 +589,7 @@ function draw(fit){
   for(const e of [A,Z])if(hasPos(e)){last={lat:e.lat,lng:e.lng};const bed=e.k==='bed';b.extend(last);n++;if(bed&&beds.has(e.stay.id))continue;if(bed)beds.add(e.stay.id);const el=document.createElement('div');el.className='pin t'+(bed?' bed':'');el.style.setProperty('--day',color(i));el.innerHTML=bed?BED:PLANE;el.style.zIndex=5;marks.push(new lib.AdvancedMarkerElement({map,zIndex:5,position:last,content:el,title:e.name}))}
   const pts=d.items.filter(isPlace).flatMap((p,k)=>p.kind!=='pick'?[[p,k+1]]:real(p)?[[real(p),k+1]]:p.options.map((o,m)=>[o,`${k+1}${letter(m)}`,'c']));
   pts.forEach(([p,label,cls])=>{const el=document.createElement('div');el.className='pin '+(cls||'');el.style.setProperty('--day',color(i));el.textContent=label;last={lat:p.lat,lng:p.lng};const m=new lib.AdvancedMarkerElement({map,position:last,content:el,title:p.name,gmpClickable:true});m.addListener('click',()=>{open=p.id;closeResults();$('#trip').dataset.tab='list';render();document.querySelector(`[data-act=toggle][data-id="${p.id}"]`)?.scrollIntoView({block:'center'})});marks.push(m);b.extend(last);n++});
-  path.slice(1).forEach((q,z)=>{const p=path[z],w=routeOf(p,q,undefined,i)?.path?.filter(hasPos);lines.push(new lib.Polyline({map,path:w?.length>1?[p,...w,q]:[p,q],strokeColor:color(i),strokeWeight:4,strokeOpacity:w?.length>1?.85:.45}))})});
+  path.slice(1).forEach((q,z)=>{const p=path[z],w=lineOf(p,q,i)?.filter(hasPos);lines.push(new lib.Polyline({map,path:w?.length>1?[p,...w,q]:[p,q],strokeColor:color(i),strokeWeight:4,strokeOpacity:w?.length>1?.85:.45}))})});
  if(!fit)return;
  if(n>1)map.fitBounds(b,60);else if(n===1){map.setCenter(last);map.setZoom(15)}else if(trip.centers?.length>1){trip.centers.forEach(c=>b.extend(c));map.fitBounds(b,40)}else if(trip.centers?.length){map.setCenter(trip.centers[0]);map.setZoom(12)}
 }
