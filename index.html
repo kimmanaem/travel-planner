@@ -389,6 +389,7 @@ function legBody(l){const {a,b,A,B,i}=legs[l],m=modeOf(A,B),r=routeOf(A,B,m,i),k
   if(r.pass)h+=`<p class="${r.cover==='none'?'':'ok'}">${r.cover==='full'?`${esc(r.pass)}로 모두 탈 수 있어요.`:r.cover==='part'?`${esc(r.pass)}로 일부 구간을 탈 수 있어요.${r.extra?` 추가 요금은 ${esc(r.extra)}이에요.`:''}`:`${esc(r.pass)}로 탈 수 있는 경로를 찾지 못했어요.`}${Number(r.fast)>0&&r.fast<r.min?` 가장 빠른 경로는 ${dur(Number(r.fast))}이에요.`:''}</p>`;
   if(r.note)h+=`<p>${esc(r.note)}</p>`;
   const src=(r.sources||[]).filter(x=>/^https?:\/\//.test(x.url)).slice(0,2);if(src.length)h+=`<p>${src.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(String(x.title||'출처').slice(0,30))}</a>`).join(' ')}</p>`;
+  if(own&&r.line==='none'&&!window.PREVIEW&&inJapan(A)&&inJapan(B))h+='<p>이 열차의 선로를 찾지 못해 지도에는 직선으로 표시돼요.</p>';
   if(m==='transit'&&!own&&st?.s!=='load')h+=`<button class="go" data-act="route" data-l="${l}">다시 찾기</button>`}
  if(st?.s==='load')h='<p>빠른 경로를 찾고 있어요.</p>';
  else if(st?.s==='err')h+=r?.est?'<p>실제 경로를 받지 못해 거리로 어림한 시간이에요.</p>':`<p class="late">${esc(st.msg)}</p>${r?'':`<button class="go" data-act="route" data-l="${l}">다시 찾기</button>`}`;
@@ -403,13 +404,19 @@ function drawLegs(force){document.querySelectorAll('.leg[data-l]').forEach(e=>{i
 let line=Promise.resolve();
 async function findRoute(l){const {a,A,B,i}=legs[l],t=trip,m=modeOf(A,B),k=rkey(A,B,m,i),ps=m==='transit'?passOn(i):[];if(legState.get(k)?.s==='load')return;
  legState.set(k,{s:'load'});drawLegs();const go=leaveAt(a)?.t??600,when=`${dplus(t.start,i)}T${fromM(go)}:00`;
- try{let r;if(m!=='transit')r=await byGoogle(A,B,m);else if(window.PREVIEW)r=await transitByClaude(A,B,when,ps);else if(inJapan(A)&&inJapan(B)){const job=line.then(()=>transitByNavitime(A,B,when,ps));line=job.catch(()=>{}).then(()=>new Promise(z=>setTimeout(z,1100)));r=await job}else r=await byGoogle(A,B,m,when,ps);
+ try{let r;if(m!=='transit')r=await byGoogle(A,B,m);else if(window.PREVIEW)r=await transitByClaude(A,B,when,ps);else if(inJapan(A)&&inJapan(B))r=await inTurn(()=>transitByNavitime(A,B,when,ps));
+  else r=await byGoogle(A,B,m,when,ps);
   if(!r||!(r.min>0&&r.min<2880))throw Error('이 구간의 경로를 찾지 못했어요. 구글맵 길찾기로 확인해주세요.');
   if(m==='transit'){(t.routes??={})[k]=r;save()}else session.set(k,r);legState.delete(k)
  }catch(e){console.error(e);legState.set(k,{s:'err',msg:e.code==='rate_limited'?'조회를 너무 자주 했어요. 잠시 뒤 다시 찾아주세요.':e.code||/[A-Z_]{8,}/.test(e.message)?'경로를 불러오지 못했어요. 구글맵 길찾기로 확인해주세요.':e.message})}
  if(trip===t){drawLegs();draw(false)}}
 /* 웹 버전은 일정을 넣으면 바로 찾는다. 미리보기는 클로드 사용량을 쓰므로 누를 때만 찾는다 */
-function autoRoutes(){if(window.PREVIEW||!map)return;legs.forEach((x,l)=>{const m=modeOf(x.A,x.B),k=rkey(x.A,x.B,m,x.i);if(!routeOf(x.A,x.B,m,x.i)&&!legState.has(k)&&(m!=='transit'||get(AIR)||!inJapan(x.A)))findRoute(l)})}
+const redone=new Set();
+function autoRoutes(){if(window.PREVIEW||!map&&!get(AIR))return;legs.forEach((x,l)=>{const m=modeOf(x.A,x.B),k=rkey(x.A,x.B,m,x.i),jp=m==='transit'&&inJapan(x.A)&&inJapan(x.B),r=routeOf(x.A,x.B,m,x.i);
+  if(jp&&get(AIR)&&r&&r===mineOf(x.A,x.B)){if(!r.line||r.line==='wait'&&!redone.has(k)){redone.add(k);delete r.line;mineShape(l)}return}
+  /* 선로 모양 없이 저장된 예전 결과는 한 번만 다시 찾는다 */
+  if(jp&&get(AIR)&&r&&r.shape===undefined&&!redone.has(k)){redone.add(k);findRoute(l);return}
+  if(!r&&!legState.has(k)&&(jp?get(AIR):map))findRoute(l)})}
 const inJapan=({lat,lng})=>lat>24&&lat<31&&lng>122.9&&lng<146||lat>=31&&lat<34.75&&lng>128.5&&lng<146||lat>=34.75&&lat<38&&lng>131.7&&lng<146||lat>=38&&lat<41.4&&lng>138&&lng<146||lat>=41.4&&lat<45.7&&lng>139.3&&lng<146;
 /* 현지 시각을 실제 시각으로. 여행지 시간대는 좌표로 찾는다 */
 function localTime(when,p){let tz;try{tz=tzlookup(p.lat,p.lng)}catch{return new Date(when)}
@@ -426,16 +433,35 @@ async function byGoogle(A,B,m,when,ps=[]){await loadGoogle();const {Route}=await
  const names=tr?lineNames(x):[];
  return{note,min:x.durationMillis/6e4,text:names.length?names.join(' → '):(x.distanceMeters/1000).toFixed(1)+'km',path:(x.path||[]).map(p=>({lat:typeof p.lat==='function'?p.lat():p.lat,lng:typeof p.lng==='function'?p.lng():p.lng}))}}
 const passWords=ps=>ps.flatMap(p=>String(p.lines||'').split(/[,\n、，]/)).map(w=>w.replace(/\(.*?\)/g,'').trim()).filter(w=>w.length>1);
-async function transitByNavitime(A,B,when,ps){const key=get(AIR);if(!key)throw Error('일본 대중교통을 찾으려면 ‘지도 키 설정’에서 RapidAPI 키를 넣어주세요.');
- const h='navitime-route-totalnavi.p.rapidapi.com',f=await fetch(`https://${h}/route_transit?${new URLSearchParams({start:`${A.lat},${A.lng}`,goal:`${B.lat},${B.lng}`,start_time:when,datum:'wgs84',coord_unit:'degree',term:1440,limit:ps.length?10:3})}`,{headers:{'X-RapidAPI-Key':key,'X-RapidAPI-Host':h}});
+/* 한국어로 적은 열차 이름을 일본어 노선 이름과 맞춘다 */
+const TRAIN=[[/하루카/,'はるか'],[/라피트|라피토/,'ラピート'],[/[구쿠]로시오/,'くろしお'],[/선더버드|썬더버드/,'サンダーバード'],[/[고코]우?노토리/,'こうのとり'],[/[기키]노사키/,'きのさき'],[/하마카제/,'はまかぜ'],[/하쿠토/,'はくと'],[/하시다테/,'はしだて'],[/마이즈루/,'まいづる'],[/이나바/,'いなば'],[/마린\s*라이너/,'マリンライナー'],[/야쿠모/,'やくも'],[/시오카제/,'しおかぜ'],[/난푸/,'南風'],[/우즈시오/,'うずしお'],[/노조미/,'のぞみ'],[/미즈호/,'みずほ'],[/사쿠라/,'さくら'],[/히카리/,'ひかり'],[/[고코]다마/,'こだま'],[/신칸센/,'新幹線'],[/스카이\s*라이너/,'スカイライナー'],[/나리타\s*익스프레스|넥스/,'成田エクスプレス'],[/로망스카/,'ロマンスカー'],[/오도리코/,'踊り子'],[/아즈사/,'あずさ'],[/소닉/,'ソニック'],[/[가카]모메/,'かもめ'],[/유후인/,'ゆふ'],[/신쾌속/,'新快速'],[/공항\s*쾌속/,'関空快速'],[/공항\s*급행/,'空港急行'],[/라쿠라쿠/,'らくラク'],[/히노토리/,'ひのとり'],[/미도스지/,'御堂筋'],[/난카이/,'南海'],[/한큐/,'阪急'],[/한신/,'阪神'],[/게이한|케이한/,'京阪'],[/[긴킨]테쓰|[긴킨]테츠/,'近鉄']];
+/* 점이 수천 개라 모양이 유지되는 만큼만 남긴다 */
+function thin(p){let tol=.00012,o=p;const run=t=>{const keep=new Uint8Array(p.length),st=[[0,p.length-1]];keep[0]=keep[p.length-1]=1;while(st.length){const [a,b]=st.pop(),A=p[a],B=p[b],dx=B.lng-A.lng,dy=B.lat-A.lat,L=dx*dx+dy*dy;let m=0,k=-1;for(let i=a+1;i<b;i++){const u=L?Math.max(0,Math.min(1,((p[i].lng-A.lng)*dx+(p[i].lat-A.lat)*dy)/L)):0,d=Math.hypot(p[i].lng-A.lng-u*dx,p[i].lat-A.lat-u*dy);if(d>m){m=d;k=i}}if(m>t){keep[k]=1;st.push([a,k],[k,b])}}return p.filter((_,i)=>keep[i])};
+ while(o.length>250||o===p){o=run(tol);tol*=1.8;if(p.length<3)break}return o.map(x=>({lat:+x.lat.toFixed(5),lng:+x.lng.toFixed(5)}))}
+function railPath(it){const pts=(it.shapes?.features||[]).flatMap(f=>f.geometry?.type==='LineString'?f.geometry.coordinates:f.geometry?.type==='MultiLineString'?f.geometry.coordinates.flat():[]).map(c=>({lat:+c[1],lng:+c[0]})).filter(hasPos);
+ if(pts.length>2)return{shape:true,path:thin(pts)};return{shape:false,path:it.sections.filter(z=>z.coord).map(z=>({lat:z.coord.lat,lng:z.coord.lon}))}}
+/* 한도(1분당 횟수)를 넘지 않게 한 번에 하나씩 */
+function inTurn(f){const job=line.then(f);line=job.catch(()=>{}).then(()=>new Promise(z=>setTimeout(z,1100)));return job}
+/* 직접 넣은 열차가 NAVITIME 경로에 있으면 그 선로를 지도에 그린다 */
+async function mineShape(l){const {a,A,B,i}=legs[l],t=trip,me=mineOf(A,B);if(!me||me.line)return;me.line='wait';
+ const words=TRAIN.filter(([re])=>re.test(me.text)).map(x=>x[1]).concat(me.text.split(/[→>,·+\s]+/).filter(w=>/[\u3040-\u30ff\u4e00-\u9fff]/.test(w)));
+ try{if(words.length){const its=await inTurn(()=>naviItems(A,B,`${dplus(t.start,i)}T${me.dep||fromM(leaveAt(a)?.t??600)}:00`,10)),names=x=>x.sections.filter(z=>z.type==='move'&&z.move!=='walk').map(z=>(z.line_name||'')+(z.transport?.name||'')).join(' ').normalize('NFKC'),hit=x=>words.filter(w=>names(x).includes(w.normalize('NFKC'))).length;
+   const it=its.filter(hit).sort((x,y)=>hit(y)-hit(x)||Math.abs(x.summary.move.time-me.min)-Math.abs(y.summary.move.time-me.min))[0];if(it){const p=railPath(it);me.path=p.path;me.line=p.shape?'rail':'stops'}}
+  if(me.line==='wait')me.line='none'
+ }catch(e){console.error(e);me.line='none'}
+ save();if(trip===t){drawLegs();draw(false)}}
+async function naviItems(A,B,when,limit){const key=get(AIR);if(!key)throw Error('일본 대중교통을 찾으려면 ‘지도 키 설정’에서 RapidAPI 키를 넣어주세요.');
+ const h='navitime-route-totalnavi.p.rapidapi.com',f=await fetch(`https://${h}/route_transit?${new URLSearchParams({start:`${A.lat},${A.lng}`,goal:`${B.lat},${B.lng}`,start_time:when,datum:'wgs84',coord_unit:'degree',term:1440,limit,shape:true})}`,{headers:{'X-RapidAPI-Key':key,'X-RapidAPI-Host':h}});
  if(!f.ok)throw Error(f.status===429?'이번 달 조회 횟수를 다 썼어요. 구글맵 길찾기로 확인해주세요.':`대중교통을 조회하지 못했어요 (오류 ${f.status}).`);
- const its=((await f.json()).items||[]).sort((x,y)=>x.summary.move.time-y.summary.move.time);if(!its.length)return null;
+ return((await f.json()).items||[]).filter(x=>x.summary?.move?.time>0).sort((x,y)=>x.summary.move.time-y.summary.move.time)}
+async function transitByNavitime(A,B,when,ps){
+ const its=await naviItems(A,B,when,ps.length?10:3);if(!its.length)return null;
  const jr=ps.some(p=>p.jr),words=passWords(ps),rides=x=>x.sections.filter(z=>z.type==='move'&&z.move!=='walk');
  const ok=z=>{const c=z.transport?.company?.name||'',n=(z.line_name||'')+(z.transport?.name||'');return jr&&/JR|ＪＲ|旅客鉄道/.test(c+n)||words.some(w=>n.includes(w))};
  const share=x=>{const q=rides(x),all=q.reduce((n,z)=>n+z.time,0);return all?q.filter(ok).reduce((n,z)=>n+z.time,0)/all:0},fast=its[0].summary.move.time;
  let it=its[0];if(ps.length)for(const x of its)if(x.summary.move.time<=fast*2+30&&share(x)>share(it)+.01)it=x;
  const v=it.summary.move,fare=v.fare?.unit_0,cov=share(it),extra=rides(it).filter(z=>!ok(z)).reduce((n,z)=>n+(Number(z.transport?.fare?.unit_0)||0),0);
- return{min:v.time,text:it.sections.filter(z=>z.type==='move'&&z.move!=='walk').map(z=>z.line_name).filter(Boolean).join(' → ')||'도보',fare:fare&&!(ps.length&&cov>0)?`${Number(fare).toLocaleString()}엔`:'',...(ps.length?{pass:ps.map(p=>p.name).join(', '),cover:cov>.99?'full':cov>0?'part':'none',fast,extra:extra?`약 ${extra.toLocaleString()}엔`:''}:{}),path:it.sections.filter(z=>z.coord).map(z=>({lat:z.coord.lat,lng:z.coord.lon}))}}
+ return{min:v.time,text:it.sections.filter(z=>z.type==='move'&&z.move!=='walk').map(z=>z.line_name).filter(Boolean).join(' → ')||'도보',fare:fare&&!(ps.length&&cov>0)?`${Number(fare).toLocaleString()}엔`:'',...(ps.length?{pass:ps.map(p=>p.name).join(', '),cover:cov>.99?'full':cov>0?'part':'none',fast,extra:extra?`약 ${extra.toLocaleString()}엔`:''}:{}),...railPath(it)}}
 async function askClaude(prompt){
  const wait=n=>new Promise(z=>setTimeout(z,n,null)),sample=await Promise.race([window.claude?.use('sample'),wait(20000)]);
  if(!sample||!(await sample.limits()).webSearch)throw Error('이 화면에서는 웹 검색으로 찾을 수 없어요.');
@@ -707,7 +733,7 @@ function outline(t){const keep=trip;trip=t;try{return t.days.map((d,i)=>{const r
   spot(Z);return{i,date:dplus(t.start,i),rows}})}finally{trip=keep}}
 function shareCopy(t,memo,cost){const c=JSON.parse(JSON.stringify(t)),used={},keep=trip;delete c.rates;delete c.rateAt;delete c.cur;delete c.fareOff;c.sid=t.sid||t.id;c.hide={memo:!memo||!!t.hide?.memo,cost:!cost||!!t.hide?.cost};
  trip=t;try{t.days.forEach((d,i)=>{const q=[headOf(i),...d.items.filter(isPlace),tailOf(i)].filter(Boolean);q.slice(1).forEach((b,k)=>{const A=real(q[k]),B=real(b);if(!hasPos(A)||!hasPos(B)||modeOf(A,B)!=='transit')return;const key=rkey(A,B,'transit',i),z=t.routes?.[key];if(z){const {min,text,pass,cover}=z;used[key]={min,text,pass,cover,...(cost?{fare:z.fare,extra:z.extra}:{})}}})})}finally{trip=keep}
- c.routes=used;for(const k in c.mine||{})if(!cost)delete c.mine[k].fare;
+ c.routes=used;for(const k in c.mine||{}){delete c.mine[k].path;delete c.mine[k].line;if(!cost)delete c.mine[k].fare}
  for(const d of c.days){if(!memo)d.items=d.items.filter(isPlace);for(const p of d.items.flatMap(p=>p.options?[p,...p.options]:[p])){if(!memo)delete p.memo;if(!cost){delete p.cost;delete p.cur}}}
  if(!cost){delete c.extras;for(const x of [...stays(c),...passes(c)]){delete x.cost;delete x.cur}}
  return c}
@@ -742,6 +768,7 @@ function mergeMine(n,o){const m=JSON.parse(JSON.stringify(n)),flat=t=>t.days.fla
  for(const p of flat(m)){const q=old.get(p.id);if(!q)continue;if(n.hide?.memo&&!p.memo&&q.memo)p.memo=q.memo;if(n.hide?.cost&&!num(p.cost)&&num(q.cost)){p.cost=q.cost;p.cur=q.cur}}
  if(n.hide?.memo)o.days.forEach((d,i)=>{const day=dcount(m.start,dplus(o.start,i))-1,to=m.days[Math.max(0,Math.min(m.days.length-1,day))].items;d.items.forEach((p,k)=>{if(!isPlace(p)&&!flat(m).some(x=>x.id===p.id))to.splice(Math.min(k,to.length),0,p)})});
  if(n.hide?.cost){m.extras=[...(m.extras||[]),...(o.extras||[]).filter(x=>!(m.extras||[]).some(y=>y.id===x.id))];for(const k of ['stays','passes'])for(const x of m[k]||[]){const q=(o[k]||[]).find(y=>y.id===x.id);if(q&&!num(x.cost)&&num(q.cost)){x.cost=q.cost;x.cur=q.cur}}for(const k in m.mine||{})if(!m.mine[k].fare&&o.mine?.[k]?.fare)m.mine[k].fare=o.mine[k].fare}
+ for(const k in m.mine||{}){const q=o.mine?.[k];if(q?.path&&q.text===m.mine[k].text){m.mine[k].path=q.path;m.mine[k].line=q.line}}
  m.id=o.id;if(o.sid)m.sid=o.sid;else delete m.sid;if(o.hide)m.hide=o.hide;else delete m.hide;return m}
 function endShared(){sharedTrip=null;$('#shared').hidden=true;history.replaceState(null,'',location.pathname+location.search)}
 addEventListener('hashchange',openShared);
@@ -823,7 +850,7 @@ document.addEventListener('input',e=>{const f=e.target.closest?.('.mine');if(!f|
  if(e.target.name==='min'&&x.dep.value&&+x.min.value>0)x.arr.value=fromM(toM(x.dep.value)+ +x.min.value)});
 document.addEventListener('submit',e=>{const f=e.target;if(!f.classList.contains('mine'))return;e.preventDefault();const x=f.elements,text=x.text.value.trim(),min=+x.min.value,{A,B}=legs[f.dataset.l],p=f.querySelector('.late');
  if(!text||!(min>0)){p.textContent=text?'출발과 도착 시간을 모두 넣거나 걸리는 분을 넣어주세요.':'탈 열차나 노선을 입력해주세요.';p.hidden=false;return}
- (trip.mine??={})[pair(A,B)]={text,min,dep:x.dep.value,fare:x.fare.value.trim(),on:true};mineOpen=null;save();drawLegs(true);draw(false);toast('내 경로를 넣었어요.')});
+ (trip.mine??={})[pair(A,B)]={text,min,dep:x.dep.value,fare:x.fare.value.trim(),on:true};mineOpen=null;save();drawLegs(true);draw(false);autoRoutes();toast('내 경로를 넣었어요.')});
 /* 폰: 내릴 때 제목과 도시 목록을 접고, 조금 올리면 다시 편다 */
 {const sc=$('#scroll'),pn=$('#panel');let last=0,hold=0;const set=v=>{if(pn.classList.contains('slim')===v)return;pn.classList.toggle('slim',v);hold=Date.now()+350;if(v)setTimeout(()=>{if(sc.scrollTop<=4)set(false)},380)};
  sc.addEventListener('scroll',()=>{const y=sc.scrollTop;if(y<=4&&Date.now()>hold){set(false);last=y;return}if(Date.now()<hold){last=y;return}
