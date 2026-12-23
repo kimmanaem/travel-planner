@@ -79,6 +79,7 @@ form.search{display:flex;gap:8px;padding:12px 16px}
 .dot{position:absolute;left:8px;top:14px;width:14px;height:14px;border-radius:4px;background:#ffe27a;border:3px solid var(--day)}
 .stop.memo:first-child::before{top:20px}
 .box .sm{border:0;background:none;color:var(--sub);padding:8px 6px;font-size:13px}
+.rb{display:flex;flex:none}.rb .sm{white-space:nowrap}.rb .del{color:var(--danger)}@media(max-width:480px){.box{gap:2px}.rb .sm{padding:8px 5px}.box .grip{padding:8px 4px}}
 .hb{margin-left:auto;display:flex;gap:6px}
 .day h3 button{font-weight:400;font-size:14px;color:var(--sub);min-height:36px;padding:4px 10px}
 .pick{border:2px dashed var(--day);border-radius:12px;padding:10px 12px;margin:0 0 6px}
@@ -396,17 +397,17 @@ const span=p=>p.time||p.end?`${p.time||''}${p.end?` ~ ${p.end}`:''}`:'';
 const tmSet=p=>span(p)?`<button class="tm" data-act="item" data-id="${p.id}">${esc(span(p))}</button>`:'';
 const costOf=p=>num(p.cost)?`비용 ${cash(num(p.cost),p.cur)}`:'', noteOf=p=>p.memo?`<button class="nt" data-act="item" data-id="${p.id}" aria-label="메모 고치기: ${esc(p.memo)}">${esc(p.memo)}</button>`:'';
 const nameBtn=(p,sub)=>`<button class="name" data-act="item" data-id="${p.id}"><b>${esc(p.name)}</b><span>${sub.filter(Boolean).map(esc).join(' · ')}</span></button>`;
-const editBtn=(p,n)=>`<button class="sm" data-act="item" data-id="${p.id}" aria-label="${esc(n)} 수정">수정</button>`, gripBtn=n=>`<button class="grip" aria-label="${esc(n)} 끌어서 옮기기" title="끌어서 이동">⠿</button>`;
+const editBtn=(p,n)=>`<button class="sm" data-act="item" data-id="${p.id}" aria-label="${esc(n)} 수정">수정</button>`, addBtn=(p,n)=>`<button class="sm" data-act="${p.kind==='pick'?'cand':'alt'}" data-id="${p.id}" aria-label="${esc(n)}에 선택지 추가" title="선택지 추가">추가</button>`, delBtn=(p,n)=>`<button class="sm del" data-act="del" data-id="${p.id}" aria-label="${esc(n)} 삭제">삭제</button>`, rowBtns=(p,n)=>`<span class="rb">${editBtn(p,n)}${isNote(p)||where(p.id)?.pick?'':addBtn(p,n)}${delBtn(p,n)}</span>`, gripBtn=n=>`<button class="grip" aria-label="${esc(n)} 끌어서 옮기기" title="끌어서 이동">⠿</button>`;
 /* 한 줄에는 이름, 시간, 비용, 메모만 보이고 고치는 일은 모두 창(dItem, dWay)에서 한다 */
 function stop(p,n,i,d){
- if(p.kind==='todo')return `<li class="stop memo todo"><span class="dot"></span>${tmSet(p)}<div class="box"><span class="tag">기타</span>${nameBtn(p,[costOf(p),mapLink(p)&&'지도 링크 있음'])}${editBtn(p,p.name)}${gripBtn(p.name)}</div>${noteOf(p)}</li>`;
- if(!isPlace(p))return `<li class="stop memo"><span class="dot"></span><div class="box">${noteOf(p)}${gripBtn('메모')}</div></li>`;
+ if(p.kind==='todo')return `<li class="stop memo todo"><span class="dot"></span>${tmSet(p)}<div class="box"><span class="tag">기타</span>${nameBtn(p,[costOf(p),mapLink(p)&&'지도 링크 있음'])}${rowBtns(p,p.name)}${gripBtn(p.name)}</div>${noteOf(p)}</li>`;
+ if(!isPlace(p))return `<li class="stop memo"><span class="dot"></span><div class="box">${noteOf(p)}${rowBtns(p,'메모')}${gripBtn('메모')}</div></li>`;
  const nx=nextOf(i,n), no=d.items.slice(0,n+1).filter(isPlace).length;
  if(p.kind==='pick'){const c=real(p),t=p.title||'선택지',[ca,cb]=cut(i),before=d.items.slice(n<ca?0:n<cb?ca:cb,n).filter(isPlace).at(-1),prev=before?real(before):n>=ca&&n<cb?headOf(i):null;
-  return `<li class="stop"><span class="num">${no}</span><div class="pick ${c?'done':''}">${tmSet(p)}<div class="box"><button class="name" data-act="item" data-id="${p.id}"><b>${esc(t)}</b></button>${editBtn(p,t)}${gripBtn(t)}</div>`+
-  (p.options.length?p.options.map((x,k)=>{const on=c===x;return `<div class="opt ${on?'on':''}"><div class="box"><button class="ltr" data-act="choose" data-id="${x.id}" aria-pressed="${on}" aria-label="${esc(x.name)} 고르기" title="이곳으로 고르기">${letter(k)}</button>${nameBtn(x,[x.type,hasPos(prev)?`앞 장소에서 직선 ${dist(prev,x)}`:'',costOf(x)])}</div>${noteOf(x)}</div>`}).join(''):'<p class="hint" style="padding:6px 0 10px">고민 중인 곳을 후보로 넣어보세요.</p>')+
-  `${!c?`<p class="hint" data-dear="${p.id}">${dearText(p)}</p>`:''}<div class="acts" style="margin-top:6px"><button data-act="cand" data-id="${p.id}">후보 추가</button>${c?`<button class="main" data-act="settle" data-id="${p.id}">${esc(letter(p.options.indexOf(c)))}로 확정</button>`:''}</div></div>${legLine(p,nx,i)}</li>`}
- return `<li class="stop"><span class="num">${no}</span>${tmSet(p)}<div class="box">${nameBtn(p,[p.type||(costOf(p)?'':p.addr),costOf(p)])}${editBtn(p,p.name)}${gripBtn(p.name)}</div>${noteOf(p)}${legLine(p,nx,i)}</li>`;
+  return `<li class="stop"><span class="num">${no}</span><div class="pick ${c?'done':''}">${tmSet(p)}<div class="box"><button class="name" data-act="item" data-id="${p.id}"><b>${esc(t)}</b></button>${rowBtns(p,t)}${gripBtn(t)}</div>`+
+  (p.options.length?p.options.map((x,k)=>{const on=c===x;return `<div class="opt ${on?'on':''}"><div class="box"><button class="ltr" data-act="choose" data-id="${x.id}" aria-pressed="${on}" aria-label="${esc(x.name)} 고르기" title="이곳으로 고르기">${letter(k)}</button>${nameBtn(x,[x.type,hasPos(prev)?`앞 장소에서 직선 ${dist(prev,x)}`:'',costOf(x)])}${rowBtns(x,x.name)}</div>${noteOf(x)}</div>`}).join(''):'<p class="hint" style="padding:6px 0 10px">‘추가’를 눌러 고민 중인 곳을 후보로 넣어보세요.</p>')+
+  `${!c?`<p class="hint" data-dear="${p.id}">${dearText(p)}</p>`:''}${c?`<div class="acts" style="margin-top:6px"><button class="main" data-act="settle" data-id="${p.id}">${esc(letter(p.options.indexOf(c)))}로 확정</button></div>`:''}</div>${legLine(p,nx,i)}</li>`}
+ return `<li class="stop"><span class="num">${no}</span>${tmSet(p)}<div class="box">${nameBtn(p,[p.type||(costOf(p)?'':p.addr),costOf(p)])}${rowBtns(p,p.name)}${gripBtn(p.name)}</div>${noteOf(p)}${legLine(p,nx,i)}</li>`;
 }
 const PLANE='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>';
 const shiftOf=l=>Number.isInteger(l?.shift)?l.shift:l?.next?1:0, SHIFT={'-1':'전날',0:'',1:'다음 날',2:'이틀 뒤'};
@@ -1048,7 +1049,7 @@ const acts={
  delExtra:d=>{trip.extras=extras().filter(x=>x.id!==d.id);save();drawCosts()},
  passes:()=>{passList();$('#dPass').showModal()},passEdit:d=>passForm(d.id),
  cand:d=>{closeResults();addTo=d.id;const q=$('#q');q.value='';q.placeholder=`‘${where(d.id).p.title||'선택지'}’에 넣을 후보 검색`;$('#trip').dataset.tab='list';showResults();q.focus()},
- alt:d=>{const w=where(d.id),o=w.p,td=o.kind==='todo',x={id:uid(),kind:'pick',title:td?o.name.slice(0,40):'',time:o.time||'',end:o.end||'',options:td?[]:[{...o,time:'',end:''}],chosen:null};w.items[w.n]=x;save();render();draw(false);acts.cand({id:x.id});swap={id:x.id,old:o}},
+ alt:d=>{const w=where(d.id),o=w.p,td=o.kind==='todo';if(td&&(o.memo||o.link||num(o.cost)))return toast('메모·비용·지도 링크가 있는 기타 일정은 먼저 장소로 바꿔주세요.');const x={id:uid(),kind:'pick',title:td?o.name.slice(0,40):'',time:o.time||'',end:o.end||'',options:td?[]:[{...o,time:'',end:''}],chosen:null};w.items[w.n]=x;save();render();draw(false);acts.cand({id:x.id});swap={id:x.id,old:o}},
  choose:d=>{const w=where(d.id);w.pick.chosen=w.pick.chosen===d.id?null:d.id;save();render();draw(false);document.querySelector(`[data-act=choose][data-id="${d.id}"]`)?.focus()},
  settle:d=>{const t=trip,w=where(d.id),x={...real(w.p),time:w.p.time,end:w.p.end||''};w.items[w.n]=x;save();render();draw(false);toast(`‘${x.name}’(으)로 확정했어요.`,()=>{const k=w.items.indexOf(x);if(k<0)return;w.items[k]=w.p;save();if(trip===t){render();draw(false)}})},
  del:d=>{const t=trip,w=where(d.id);w.items.splice(w.n,1);save();render();draw(false);toast(w.p.kind==='pick'?'선택지를 삭제했어요.':!isNote(w.p)?`‘${w.p.name}’을(를) 삭제했어요.`:'메모를 삭제했어요.',()=>{w.items.splice(w.n,0,w.p);save();if(trip===t){render();draw(false)}else if(!trip)renderHome()})},
@@ -1066,7 +1067,7 @@ function itView(){const k=it.kind;for(const e of $('#fItem').querySelectorAll('[
 function itShow(title,sub,p={}){$('#fItem').reset();$('#itT').textContent=title;$('#itSub').textContent=sub||'';$('#itSub').hidden=!sub;for(const k of ['time','end','memo'])I(k).value=p[k]||'';I('name').value=(p.kind==='pick'?p.title:p.name)||'';I('cost').value=num(p.cost)||'';I('cur').innerHTML=curOpts(CUR[p.cur]?p.cur:homeCur());$('#itActs').hidden=true;itInfo();itView();$('#dItem').showModal();$('#dItem').scrollTop=0}
 function itemOpen(id){const w=where(id);if(!w)return;const p=w.p,kind=w.pick?'opt':p.kind||'place',spot=kind==='place'||kind==='opt';it={id,kind};if(spot&&map)map.panTo({lat:p.lat,lng:p.lng});
  itShow(spot?p.name:{todo:'기타 일정',memo:'메모',pick:'선택지'}[kind],spot?[p.type,p.addr||'직접 추가한 위치'].filter(Boolean).join(' · '):'',p);I('day').innerHTML=dayOpts(w.i);
- const b=(k,t,c='')=>`<button type="button" data-it="${k}" class="${c}">${t}</button>`,h=(kind==='todo'?b('fix','검색해서 장소로','main'):'')+(spot?`<a target="_blank" rel="noopener" href="${gmap(p)}">구글맵에서 보기</a>`:'')+mapLink(p)+(spot&&p.pid&&!details.has(id)?b('info','평점·영업시간'):'')+(kind==='place'||kind==='todo'&&!p.memo&&!p.link&&!num(p.cost)?b('alt',kind==='todo'?'선택지로 바꾸기':'선택지 추가'):'')+(kind==='place'?b('stay','숙소로 등록'):'');
+ const b=(k,t,c='')=>`<button type="button" data-it="${k}" class="${c}">${t}</button>`,h=(kind==='todo'?b('fix','검색해서 장소로','main'):'')+(spot?`<a target="_blank" rel="noopener" href="${gmap(p)}">구글맵에서 보기</a>`:'')+mapLink(p)+(spot&&p.pid&&!details.has(id)?b('info','평점·영업시간'):'')+(kind==='place'?b('stay','숙소로 등록'):'');
  $('#itActs').innerHTML=h;$('#itActs').hidden=!h;if(kind==='todo'||kind==='memo'){const t=I(kind==='todo'?'name':'memo');t.focus();t.setSelectionRange(t.value.length,t.value.length)}else $('#itT').focus()}
 function itemNew(day){it={isNew:true,kind:'memo',day};itShow(`${day+1}일차에 추가`,'장소는 위 검색창에서 찾아 넣어요.');I('memo').focus()}
 function itemLeave(date){it={kind:'leave',date};itShow('숙소에서 나가는 시간',dfmt(date));I('leave').value=trip.leave?.[date]||'';I('leave').focus()}
@@ -1088,8 +1089,7 @@ $('#fItem').addEventListener('change',e=>{if(e.target.name!=='kind')return;it.ki
 $('#fItem').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.target.name!=='name')return;e.preventDefault();if(it.kind==='todo'&&!it.isNew)itAct('fix');else $('#fItem').requestSubmit()});
 /* 창에 적은 내용은 먼저 저장하고 다음 일로 넘어간다 */
 function itAct(k,b){const id=it.id;if(k==='info')return info(id,b);if(k==='del'){$('#dItem').close();return acts.del({id})}
- if(k==='alt'&&it.kind==='todo'&&(I('memo').value.trim()||num(I('cost').value)))return itErr('메모나 비용이 있는 일정은 장소로 바꾼 뒤에 선택지를 넣을 수 있어요.');
- if(!itPut())return;$('#dItem').close();itDone();acts[{alt:'alt',fix:'fix',stay:'toStay'}[k]]({id})}
+ if(!itPut())return;$('#dItem').close();itDone();acts[{fix:'fix',stay:'toStay'}[k]]({id})}
 $('#fItem').addEventListener('click',e=>{const b=e.target.closest('[data-it]');if(b)itAct(b.dataset.it,b)});
 /* 폰: 내릴 때 제목과 도시 목록을 접고, 조금 올리면 다시 편다 */
 {const sc=$('#scroll'),pn=$('#panel');let last=0,hold=0;const set=v=>{if(pn.classList.contains('slim')===v)return;pn.classList.toggle('slim',v);hold=Date.now()+350;if(v)setTimeout(()=>{if(sc.scrollTop<=4)set(false)},380)};
