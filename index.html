@@ -107,7 +107,7 @@ form.search{display:flex;gap:8px;padding:12px 16px}
 .nt{display:block;width:100%;text-align:left;white-space:pre-line;overflow-wrap:anywhere;border:0;background:#fff5cc;color:#4a3d0a;border-radius:8px;padding:9px 12px;min-height:40px;font-size:14px;line-height:1.5;margin:2px 0 6px}.box .nt{flex:1;width:auto}
 #dItem .acts{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}#dItem .acts button,#dItem .acts a{font-size:14px;min-height:38px;padding:4px 12px}
 #fItem [hidden]{display:none}
-#fItem>.end,#fWay>.end{position:sticky;bottom:-24px;background:var(--card);margin:12px -24px -24px;padding:12px 24px 16px;border-top:1px solid var(--line);z-index:2}
+#fItem>.end,#fWay>.end,#fStay>.end{position:sticky;bottom:-24px;background:var(--card);margin:12px -24px -24px;padding:12px 24px 16px;border-top:1px solid var(--line);z-index:2}
 .leg .m{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .leg .m button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:16px;color:var(--sub)}
 .leg .m button[aria-pressed=true]{background:#e6ecf5;border-color:#e6ecf5;color:var(--ink);font-weight:600}
@@ -273,6 +273,7 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14p
  <div class="g2"><label>체크인하는 날<select name="from"></select></label><label>몇 박<input name="nights" type="number" inputmode="numeric" min="1" max="60"></label></div><p class="hint" id="staySum"></p>
  <div class="g2"><label>체크인 시작<input name="in" type="text" data-hm inputmode="numeric" maxlength="14" autocomplete="off" placeholder="0930"></label><label>체크아웃 마감<input name="out" type="text" data-hm inputmode="numeric" maxlength="14" autocomplete="off" placeholder="0930"></label></div>
  <div class="g2"><label>숙박비 전체 (선택)<input name="amt" inputmode="decimal" autocomplete="off" maxlength="14"></label><label>통화<select name="cur"></select></label></div>
+ <label>함께 묵는 인원 (나 포함)<input name="ppl" type="number" inputmode="numeric" min="1" max="50"></label><p class="hint" id="stayCut" aria-live="polite"></p>
  <p class="err" hidden></p><div class="end"><button type="button" class="plain danger" id="delStay" style="margin-right:auto">삭제</button><button type="button" id="stayBack">취소</button><button class="main">저장</button></div></form></dialog>
 <dialog id="dCode" class="wide"><form method="dialog" id="fCode"><h2>코드로 불러오기</h2>
  <label>받은 메시지나 코드를 통째로 붙여넣으세요<textarea name="code" rows="6" autocomplete="off" spellcheck="false" placeholder="TRIP: 로 시작하는 코드"></textarea></label><p class="err" hidden></p>
@@ -341,7 +342,7 @@ const get=k=>{if(k===KEY&&window.PREVIEW)return 'preview';try{return localStorag
 const put=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{toast('저장하지 못했어요. 시크릿 창이라면 일반 창에서 열어주세요.');return false}};
 let db={trips:[]};
 try{const d=JSON.parse(get(DB));if(valid(d))db=d;else if(d)throw Error('읽을 수 없는 일정')}catch(e){console.error(e);put(DB+'.broken',get(DB)||'')} /* 못 읽은 일정은 지우지 않고 따로 남긴다 */
-if(window.PREVIEW){const i=db.trips.findIndex(t=>t.id==='sample');if(!get(DB))db.trips.push(PREVIEW.trip);else if(i>-1&&!db.trips[i].out&&db.trips[i].days.every(d=>d.items.every(p=>/^s\d+$/.test(p.id))))db.trips[i]=PREVIEW.trip;if(get('travel-line.demo')!=='4'){db.trips=db.trips.filter(t=>t.id!=='demo-near');db.trips.push(PREVIEW.demo);setTimeout(()=>{if(!trip&&!sharedTrip){put('travel-line.demo','4');save();openTrip('demo-near');active=1;render();draw(true)}})}}
+if(window.PREVIEW){const i=db.trips.findIndex(t=>t.id==='sample');if(!get(DB))db.trips.push(PREVIEW.trip);else if(i>-1&&!db.trips[i].out&&db.trips[i].days.every(d=>d.items.every(p=>/^s\d+$/.test(p.id))))db.trips[i]=PREVIEW.trip;if(get('travel-line.demo')!=='6'){db.trips=db.trips.filter(t=>t.id!=='demo-near');db.trips.push(PREVIEW.demo);setTimeout(()=>{if(!trip&&!sharedTrip){put('travel-line.demo','6');save();openTrip('demo-near');active=2;render();draw(true)}})}}
 let trip=null, active=-1, addDay=0, found=null, token=0;
 let map=null, lib={}, marks=[], lines=[], mapState='none';
 const details=new Map();
@@ -364,7 +365,7 @@ function renderHome(){
  $('#home').innerHTML=`<div class="top"><h1>여행 일정표</h1><button class="plain" data-act="key">지도 키 설정</button><button class="main" data-act="new">새 여행</button></div>`+
  (get(KEY)?'':`<div class="notice"><span>구글 지도 키를 넣으면 지도가 나오고 장소를 더 잘 찾아요. 무료로 받을 수 있어요.</span><span style="display:flex;gap:6px"><button data-act="guide">받는 방법</button><button data-act="key">키 넣기</button></span></div>`)+
  (db.trips.length?[...db.trips].sort((a,b)=>a.start<b.start?1:-1).map(t=>`<button class="trip" data-act="open" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.city)} · ${range(t)} · 장소 ${t.days.reduce((n,d)=>n+d.items.filter(isPlace).length,0)}곳</span><div class="stripe">${t.days.map((_,i)=>`<i style="background:${color(i)}"></i>`).join('')}</div></button>`).join(''):`<div class="empty">아직 만든 여행이 없어요.<br>‘새 여행’을 눌러 지방과 항공편부터 정해보세요.</div>`)+
- `<div class="foot"><button class="plain" data-act="codeIn">코드로 불러오기</button><button class="plain" data-act="sheet">엑셀·구글 시트에서 가져오기</button><button class="plain" data-act="export">백업 파일 저장</button><button class="plain" data-act="import">백업 불러오기</button></div><p class="hint" style="margin-top:12px">신칸센 선로: 일본 국토교통성 국토수치정보(철도 데이터)를 가공해 만들었어요.</p><p class="hint" style="margin-top:4px">버전 12월 23일 23:06</p>`;
+ `<div class="foot"><button class="plain" data-act="codeIn">코드로 불러오기</button><button class="plain" data-act="sheet">엑셀·구글 시트에서 가져오기</button><button class="plain" data-act="export">백업 파일 저장</button><button class="plain" data-act="import">백업 불러오기</button></div><p class="hint" style="margin-top:12px">신칸센 선로: 일본 국토교통성 국토수치정보(철도 데이터)를 가공해 만들었어요.</p><p class="hint" style="margin-top:4px">버전 12월 24일 00:21</p>`;
 }
 function goHome(){trip=null;$('#trip').hidden=true;$('#home').hidden=false;renderHome()}
 function openTrip(id){trip=db.trips.find(t=>t.id===id);active=-1;addDay=0;closeResults();$('#q').value='';$('#home').hidden=true;$('#trip').hidden=false;$('#scroll').scrollTop=0;openHead();render();startMap()}
@@ -420,6 +421,8 @@ const hasPos=p=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng);
 const edge=(i,k)=>trip[k]&&i===(k==='out'?0:trip.days.length-1)?{...trip[k],k,name:trip[k][SPOT[k]]}:null;
 /* 숙소: {id,name,addr,type,pid,lat,lng,from,nights,in,out,cost,cur}. 묵는 날마다 하루의 시작과 끝에 저절로 들어간다 */
 const stays=t=>Array.isArray(t.stays)?t.stays.filter(x=>okId(x)&&okPos(x)&&x.name&&/^\d{4}-\d\d-\d\d$/.test(x.from)&&x.nights>0):[];
+/* 숙박비는 전체 금액으로 적고, 예상 비용에는 인원으로 나눈 내 몫만 더한다 */
+const pplOf=x=>Math.min(50,Math.max(1,Math.floor(+x.ppl||1))), stayCost=x=>num(x.cost)?num(x.cost)/pplOf(x):0;
 const nightOf=(t,d)=>stays(t).find(x=>x.from<=d&&d<dplus(x.from,x.nights));
 const bedAt=(i,end)=>{const d=dplus(trip.start,i),x=nightOf(trip,end?d:dplus(d,-1));return x?{...x,id:'',k:'bed',end,date:d,stay:x,first:end&&x.from===d,last:!end&&dplus(x.from,x.nights)===d,time:'',leave:end?'':trip.leave?.[d]||''}:null};
 /* 비행기 타기 전(첫날)과 내린 뒤(마지막 날) 일정은 공항 바깥쪽에 둔다. [앞, 뒤] 경계를 돌려준다 */
@@ -553,7 +556,7 @@ const oldRides=r=>[r,r?.via].some(x=>x&&!x.rides&&/ → /.test(x.text||''));
 function waySeek(){const {x,m}=way,jp=m==='transit'&&inJapan(x.A)&&inJapan(x.B);if(window.PREVIEW||x.A.wait||x.B.wait||rawRoute(x.A,x.B,m,x.i)&&!(jp&&oldRides(rawRoute(x.A,x.B,m,x.i))&&!redone.has('r'+rkey(x.A,x.B,m,x.i)))||legState.has(rkey(x.A,x.B,m,x.i))||!(jp?get(AIR):map))return;redone.add('r'+rkey(x.A,x.B,m,x.i));findRoute(x,m)}
 function wayDraw(){if(!way||way.t!==trip)return;const {x,m}=way,{a,b,A,B,i}=x,raw=rawRoute(A,B,m,i),r=raw||(m!=='transit'?foundRoute(A,B,m,i):null),st=legState.get(rkey(A,B,m,i)),sel=waySel(),tr=m==='transit',ps=tr?passOn(i):[],L=$('#wayList');
  for(const e of $('#fWay').querySelectorAll('[name=mode]'))e.checked=e.value===m;
- const body=(r,tag)=>{const t=legTime(a,b,r,m,tr?bdOf(A,B,r).map(v=>fullHm(v||'')?v:''):[],nmOf(A,B,r)),src=(r.sources||[]).filter(x=>/^https?:\/\//.test(x.url)).slice(0,2);return `<span><b>${r.est?'대략 ':''}${dur(r.min+footSum(A,B,m))}</b>${esc(tag)}<br>${[tr?textOf(A,B,r,nmOf(A,B,r)):r.text,r.fare,footText(A,B,m,r)].filter(Boolean).map(esc).join(' · ')}${passText(r)?`<br><span class="ok">${esc(passText(r))}</span>`:''}${t.text?`<br>${esc(t.text)}`:''}${t.late.map(v=>`<br><span class="late">${esc(v)}</span>`).join('')}${t.info.map(v=>`<br>${esc(v)}`).join('')}${r.note?`<br>${esc(r.note)}`:''}${src.length?`<br>${src.map(v=>`<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(String(v.title||'출처').slice(0,30))}</a>`).join(' ')}`:''}</span>`};
+ const body=(r,tag)=>{const t=legTime(a,b,r,m,tr?bdOf(A,B,r).map(v=>fullHm(v||'')?v:''):[],nmOf(A,B,r)),src=(r.sources||[]).filter(x=>/^https?:\/\//.test(x.url)).slice(0,2);return `<span><b>${r.est?'대략 ':''}${dur(r.min+footSum(A,B,m))}</b>${esc(tag)}<br>${[tr?textOf(A,B,r,nmOf(A,B,r)):r.text,r.fare,footText(A,B,m,r)].filter(Boolean).map(esc).join(' · ')}${passText(r)?`<br><span class="ok">${esc(passText(r))}</span>${r.guess?'<br>JR 노선이라 패스로 봤어요. 이용 구역은 공식 노선도에서 확인해주세요.':''}`:''}${t.text?`<br>${esc(t.text)}`:''}${t.late.map(v=>`<br><span class="late">${esc(v)}</span>`).join('')}${t.info.map(v=>`<br>${esc(v)}`).join('')}${r.note?`<br>${esc(r.note)}`:''}${src.length?`<br>${src.map(v=>`<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(String(v.title||'출처').slice(0,30))}</a>`).join(' ')}`:''}</span>`};
  const card=(k,r,tag)=>tr?`<label class="wc"><input type="radio" name="way" value="${k}" ${sel===k?'checked':''}>${body(r,tag)}</label>`:`<div class="wc" style="cursor:default">${body(r,tag)}</div>`;
  let h='';if(raw?.via)h+=card('pass',raw.via,'패스 이용');if(r)h+=card('fast',r,tr?raw?.via?'가장 빠른 경로':raw?.cover==='full'?'가장 빠른 경로 · 패스 이용':'가장 빠른 경로':r.est?'거리로 어림':'');
  if(st?.s==='load')h+='<p class="hint" style="margin-bottom:10px">경로를 찾고 있어요.</p>';
@@ -599,7 +602,7 @@ function autoRoutes(){legs.forEach((x,l)=>{const me=mineOf(x.A,x.B);if(me?.on&&m
  if(window.PREVIEW||!map&&!get(AIR))return;legs.forEach((x,l)=>{if(x.A.wait||x.B.wait)return;const m=modeOf(x.A,x.B),k=rkey(x.A,x.B,m,x.i),jp=m==='transit'&&inJapan(x.A)&&inJapan(x.B),r=routeOf(x.A,x.B,m,x.i);
   if(jp&&get(AIR)&&r&&r===mineOf(x.A,x.B)){if(mineBus(r))return;if((!r.line||r.line==='wait'||r.v!==2&&r.line!=='rail'||r.v!==2&&SHIN_KO.test(r.text))&&!redone.has(k)){redone.add(k);delete r.line;mineShape(l)}return}
   /* 경로를 하나만 저장하던 예전 결과는 두 가지로 다시 찾는다 */
-  if(jp&&get(AIR)&&rawRoute(x.A,x.B,m,x.i)?.pass&&rawRoute(x.A,x.B,m,x.i).via===undefined&&!redone.has(k)){redone.add(k);findRoute(x);return}
+  if(jp&&get(AIR)&&(rawRoute(x.A,x.B,m,x.i)?.pass&&rawRoute(x.A,x.B,m,x.i).via===undefined||wideOld(x,rawRoute(x.A,x.B,m,x.i)))&&!redone.has(k)){redone.add(k);findRoute(x);return}
   /* 선로 모양 없이 저장된 예전 결과는 한 번만 다시 찾는다 */
   if(jp&&get(AIR)&&r&&(r.shape===undefined||r.v!==2&&SHIN_JA.test(r.text))&&!redone.has(k)){redone.add(k);findRoute(x);return}
   if(!r&&!legState.has(k)&&(jp?get(AIR):map))findRoute(x)})}
@@ -663,13 +666,23 @@ async function naviItems(A,B,when,limit){const key=get(AIR);if(!key)throw Error(
  const h='navitime-route-totalnavi.p.rapidapi.com',f=await fetch(`https://${h}/route_transit?${new URLSearchParams({start:`${A.lat},${A.lng}`,goal:`${B.lat},${B.lng}`,start_time:when,datum:'wgs84',coord_unit:'degree',term:1440,limit,shape:true})}`,{headers:{'X-RapidAPI-Key':key,'X-RapidAPI-Host':h}});
  if(!f.ok)throw Error(f.status===429?'이번 달 조회 횟수를 다 썼어요. 구글맵 길찾기로 확인해주세요.':`대중교통을 조회하지 못했어요 (오류 ${f.status}).`);
  return((await f.json()).items||[]).filter(x=>x.summary?.move?.time>0).sort((x,y)=>x.summary.move.time-y.summary.move.time)}
+/* 간사이 와이드 패스 구역: JR 서일본 공식 노선도(2026년 12월 확인)를 역 위치와 노선 이름으로 옮겼다 */
+const WIDE=/간사이\s*와이드|kansai\s*wide|関西\s*ワイド/i, WIDE_NO=/高徳|土讃|徳島線|牟岐|鳴門|予土|内子|伯備|吉備|桃太郎/;
+function wideIn(p){if(!p)return true;const {lat,lng}=p;
+ if(lat<34.45&&lng>132&&lng<134.75)return lng>=133.8&&lng<=134.06&&lat>=34.29&&!(lat<34.345&&lng>134.035); /* 시코쿠는 우타즈~다카마쓰만 */
+ return lng>=133.745&&lng<=136.32&&lat<=35.8&&!(lat>35.66&&lng>135.9)&&!(lat<34&&lng>136)}
+function wideOk(z,P,Q){const c=z.transport?.company?.name||'',n=(c+(z.line_name||'')+(z.transport?.name||'')).normalize('NFKC'),shin=isShin(z);
+ if(/智頭急行|丹後鉄道|和歌山電(鐵|鉄)/.test(n))return true;if(!/JR|旅客鉄道/.test(n)||WIDE_NO.test(n)||!wideIn(P)||!wideIn(Q))return false;
+ if(shin&&[P,Q].some(p=>p&&(p.lng>135.52||p.lng<133.9)))return false;return!(/因美/.test(n)&&[P,Q].some(p=>p&&p.lat<35.25))}
+/* 구역을 넣기 전에 찾은 경로 가운데 판단이 달라질 수 있는 것 */
+const wideOld=(x,q)=>[q,q?.via].some(r=>r&&WIDE.test(r.pass||'')&&r.pv!==2&&(!wideIn(x.A)||!wideIn(x.B)||/高徳|うずしお|土讃|徳島|予讃|しおかぜ|いしづち|南風|伯備|やくも|智頭|丹後|東海道新幹線|北陸新幹線/.test(r.text||'')));
 async function transitByNavitime(A,B,when,ps){
  const its=await naviItems(A,B,when,ps.length?10:3);if(!its.length)return null;
- const jr=ps.some(p=>p.jr),words=passWords(ps),rides=x=>x.sections.filter(z=>z.type==='move'&&z.move!=='walk');
- const ok=z=>{const c=z.transport?.company?.name||'',n=(z.line_name||'')+(z.transport?.name||'');return jr&&/JR|ＪＲ|旅客鉄道/.test(c+n)||words.some(w=>n.includes(w))};
+ const rides=x=>x.sections.filter(z=>z.type==='move'&&z.move!=='walk'),ends=new Map(its.flatMap(x=>x.sections.map((z,i)=>[z,[at(x.sections[i-1]),at(x.sections[i+1])]])));
+ const ok=z=>{const c=z.transport?.company?.name||'',n=(z.line_name||'')+(z.transport?.name||'');return ps.some(p=>WIDE.test(p.name)?wideOk(z,...ends.get(z)):p.jr&&/JR|ＪＲ|旅客鉄道/.test(c+n)||passWords([p]).some(w=>n.includes(w)))};
  const share=x=>{const q=rides(x),all=q.reduce((n,z)=>n+z.time,0);return all?q.filter(ok).reduce((n,z)=>n+z.time,0)/all:0},top=its[0],fast=top.summary.move.time;
  const make=it=>{const v=it.summary.move,fare=v.fare?.unit_0,cov=share(it),extra=rides(it).filter(z=>!ok(z)).reduce((n,z)=>n+(Number(z.transport?.fare?.unit_0)||0),0);
-  return{min:v.time,text:rides(it).map(z=>z.line_name).filter(Boolean).join(' → ')||'도보',fare:fare&&!(ps.length&&(cov>.99||cov>0&&extra))?`${Number(fare).toLocaleString()}엔`:'',...(ps.length?{pass:ps.map(p=>p.name).join(', '),cover:cov>.99?'full':cov>0?'part':'none',extra:extra&&cov<=.99?`약 ${extra.toLocaleString()}엔`:''}:{}),walk:footOn(it.sections),pre:footOn(it.sections.slice(0,Math.max(0,it.sections.findIndex(z=>z.type==='move'&&z.move!=='walk')))),rides:rideList(it,ok),...railPath(it)}};
+  return{min:v.time,text:rides(it).map(z=>z.line_name).filter(Boolean).join(' → ')||'도보',fare:fare&&!(ps.length&&(cov>.99||cov>0&&extra))?`${Number(fare).toLocaleString()}엔`:'',...(ps.length?{pv:2,guess:cov>0&&ps.some(p=>p.jr&&!WIDE.test(p.name))?1:0,pass:ps.map(p=>p.name).join(', '),cover:cov>.99?'full':cov>0?'part':'none',extra:extra&&cov<=.99?`약 ${extra.toLocaleString()}엔`:''}:{}),walk:footOn(it.sections),pre:footOn(it.sections.slice(0,Math.max(0,it.sections.findIndex(z=>z.type==='move'&&z.move!=='walk')))),rides:rideList(it,ok),...railPath(it)}};
  let it=top;if(ps.length)for(const x of its)if(x.summary.move.time<=fast*2+30&&share(x)>share(it)+.01)it=x;
  return{...make(top),...(ps.length?{via:it===top?null:make(it)}:{})}}
 async function askClaude(prompt){
@@ -684,7 +697,7 @@ Reply with only one JSON object: {"found":true,"min":total minutes door to door 
 /* ---------- 비용 ---------- */
 const CUR={KRW:'원',JPY:'엔',USD:'달러',EUR:'유로',GBP:'파운드',CNY:'위안',TWD:'대만달러',HKD:'홍콩달러',THB:'바트',VND:'동',SGD:'싱가포르달러',PHP:'필리핀페소',MYR:'링깃',IDR:'루피아',MOP:'파타카',AUD:'호주달러',NZD:'뉴질랜드달러',CAD:'캐나다달러',CHF:'프랑',CZK:'코루나',HUF:'포린트',TRY:'리라',AED:'디르함',INR:'루피',MXN:'멕시코페소'};
 const num=v=>{const n=typeof v==='number'?v:parseFloat(String(v??'').replace(/[,\s]/g,''));return Number.isFinite(n)&&n>=0&&n<1e12?n:0};
-const cash=(a,c)=>c==='KRW'?`${Math.round(a).toLocaleString()}원`:`${(+a.toFixed(2)).toLocaleString()}${CUR[c]||c}`;
+const cash=(a,c)=>c==='KRW'?`${Math.round(a).toLocaleString()}원`:`${(+a.toFixed(['JPY','VND','IDR'].includes(c)?0:2)).toLocaleString()}${CUR[c]||c}`;
 const homeCur=()=>CUR[trip.cur]?trip.cur:trip.centers?.[0]&&inJapan(trip.centers[0])?'JPY':'KRW';
 const curOpts=c=>Object.entries(CUR).map(([k,n])=>`<option value="${k}" ${k===c?'selected':''}>${n}</option>`).join('');
 const rateOf=c=>c==='KRW'?1:num(trip.rates?.[c]);
@@ -700,7 +713,7 @@ function costs(){const days=trip.days.map(()=>({see:bag(),move:bag()})),pass=bag
  trip.days.forEach((d,i)=>{
   for(const p of d.items.filter(p=>!isNote(p))){let q=real(p);if(!q){q=dearest(p);if(!q)continue;open++}days[i].see.add(q.cost,q.cur)}
   if(!trip.fareOff)for(const seq of chains(i))seq.slice(1).forEach((b,k)=>{const A=spotOf(seq[k]),B=spotOf(b);if(!hasPos(A)||!hasPos(B)||modeOf(A,B)!=='transit')return;const q=routeOf(A,B,'transit',i);if(!q)return;const f=fareOf(q.pass&&q.cover!=='none'?(q.cover==='part'?q.extra||q.fare:''):q.fare);if(f)days[i].move.add(f.amt,f.cur)})});
- for(const p of passes(trip))pass.add(p.cost,p.cur);for(const x of stays(trip))bed.add(x.cost,x.cur);for(const x of extras())extra.add(x.cost,x.cur);
+ for(const p of passes(trip))pass.add(p.cost,p.cur);for(const x of stays(trip))bed.add(stayCost(x),x.cur);for(const x of extras())extra.add(x.cost,x.cur);
  const all=bag();for(const d of days){all.join(d.see);all.join(d.move)}all.join(bed);all.join(pass);all.join(extra);return{days,pass,extra,all,open}}
 const extras=()=>Array.isArray(trip.extras)?trip.extras.filter(okId):[];
 const some=b=>Object.keys(b.o).length>0;
@@ -709,7 +722,7 @@ const dearText=p=>{const o=dearest(p);return o?`예상 비용에는 가장 비�
 function drawBudget(c=costs()){const row=(n,b,sub='',act='')=>`<div><span>${esc(n)}${sub?`<small>${esc(sub)}</small>`:''}</span><b>${esc(sumText(b))}</b>${act}</div>`,one=(a,k)=>{const b=bag();b.add(a,k);return b},orig=b=>Object.keys(b.o).some(k=>k!=='KRW'&&rateOf(k))?Object.entries(b.o).map(([k,v])=>cash(v,k)).join(' + '):'';
  $('#budget').innerHTML=`<p class="big">${esc(some(c.all)?sumText(c.all):'0원')}</p><p class="hint">${esc(orig(c.all))}</p>${c.open?`<p class="hint">아직 고르지 않은 선택지 ${c.open}개는 가장 비싼 후보의 금액으로 계산했어요.</p>`:''}<div class="bl">`+
  c.days.map((d,i)=>(some(d.see)?row(`${i+1}일차 일정`,d.see,orig(d.see)):'')+(some(d.move)?row(`${i+1}일차 교통비`,d.move,orig(d.move)):'')).join('')+
- stays(trip).filter(x=>num(x.cost)).map(x=>row(`${x.name} ${x.nights}박`,one(x.cost,x.cur),orig(one(x.cost,x.cur)))).join('')+
+ stays(trip).filter(x=>num(x.cost)).map(x=>row(`${x.name} ${x.nights}박`,one(stayCost(x),x.cur),[orig(one(stayCost(x),x.cur)),pplOf(x)>1?`전체 ${cash(num(x.cost),x.cur)}을 ${pplOf(x)}명이 나눔`:''].filter(Boolean).join(' · '))).join('')+
  passes(trip).filter(p=>num(p.cost)).map(p=>row(p.name,one(p.cost,p.cur),orig(one(p.cost,p.cur)))).join('')+
  extras().map(x=>row(x.name,one(x.cost,x.cur),orig(one(x.cost,x.cur)),`<button class="sm plain danger" data-act="delExtra" data-id="${x.id}" aria-label="${esc(x.name)} 삭제">삭제</button>`)).join('')+
  (some(c.all)?'':'<p class="hint">일정에서 장소를 눌러 비용을 적거나 아래에서 항목을 더해보세요.</p>')+`</div><label class="chk" style="margin-bottom:18px"><input type="checkbox" id="fareOn" ${trip.fareOff?'':'checked'}>대중교통 요금을 자동으로 더하기</label>`;
@@ -874,7 +887,7 @@ function lookup(k){
 
 /* ---------- 교통패스 ---------- */
 const P=n=>$('#fPass').elements[n];let passNow=null;
-const PRESET={re:/간사이\s*와이드|kansai\s*wide/i,n:5,lines:'특급 하루카, 산요 신칸센(신오사카~오카야마), 구역 안 JR 특급·신쾌속·쾌속·보통열차',jr:true};
+const PRESET={re:/간사이\s*와이드|kansai\s*wide/i,n:5,lines:'특급 하루카, 산요 신칸센(신오사카~오카야마), 구역 안 JR 특급·신쾌속·쾌속·보통열차, 시코쿠는 우타즈~다카마쓰만',jr:true};
 const short=d=>{const x=new Date(d+'T00:00:00Z');return `${x.getUTCMonth()+1}/${x.getUTCDate()} ${'일월화수목금토'[x.getUTCDay()]}`};
 function passList(){const l=passes(trip);$('#fPass').hidden=true;const b=$('#passList');b.hidden=false;
  b.innerHTML=`<h2 style="margin-bottom:14px">교통패스</h2>${l.length?l.map(p=>`<div class="prow"><div><b>${esc(p.name)}</b><span>${p.mode==='pick'?(p.days||[]).map(short).map(esc).join(', '):`${short(p.from)} ~ ${short(dplus(p.from,p.n-1))} · 연속 ${+p.n}일`}</span></div><button data-act="passEdit" data-id="${p.id}">수정</button></div>`).join(''):'<p class="hint">패스를 넣으면 사용하는 날에는 패스를 쓰는 경로와 가장 빠른 경로 중에 고를 수 있어요.</p>'}<div class="end" style="margin-top:16px"><button data-close>닫기</button><button class="main" data-act="passEdit" data-id="">패스 추가</button></div>`}
@@ -908,15 +921,15 @@ $('#delPass').onclick=()=>{const t=trip,old=t.passes,name=passNow.name;t.passes=
 /* ---------- 숙소 ---------- */
 const H=n=>$('#fStay').elements[n];let stayNow=null,stayPick=null,stayFrom=null,stayTok=0;
 function stayList(){$('#fStay').hidden=true;const b=$('#stayList'),l=stays(trip).sort((a,b)=>a.from<b.from?-1:1),none=trip.days.slice(0,-1).map((_,i)=>dplus(trip.start,i)).filter(d=>!nightOf(trip,d));b.hidden=false;
- b.innerHTML=`<h2 style="margin-bottom:14px">숙소</h2>${l.map(x=>`<div class="prow"><div><b>${esc(x.name)}</b><span>${short(x.from)} ~ ${short(dplus(x.from,x.nights))} · ${+x.nights}박${num(x.cost)?' · '+esc(cash(num(x.cost),x.cur)):''}</span></div><button data-act="stayEdit" data-id="${x.id}">수정</button></div>`).join('')}<p class="hint">${!l.length?'숙소를 한 번만 넣으면 묵는 날마다 일정에 자동으로 들어가요.':none.length?`숙소가 없는 밤: ${none.map(short).join(', ')}`:'모든 밤에 숙소가 있어요.'}</p><div class="end" style="margin-top:16px"><button data-close>닫기</button><button class="main" data-act="stayEdit" data-id="">숙소 추가</button></div>`}
+ b.innerHTML=`<h2 style="margin-bottom:14px">숙소</h2>${l.map(x=>`<div class="prow"><div><b>${esc(x.name)}</b><span>${short(x.from)} ~ ${short(dplus(x.from,x.nights))} · ${+x.nights}박${num(x.cost)?' · '+esc(cash(num(x.cost),x.cur))+(pplOf(x)>1?` ÷ ${pplOf(x)}명 = 1인 ${esc(cash(stayCost(x),x.cur))}`:''):''}</span></div><button data-act="stayEdit" data-id="${x.id}">수정</button></div>`).join('')}<p class="hint">${!l.length?'숙소를 한 번만 넣으면 묵는 날마다 일정에 자동으로 들어가요.':none.length?`숙소가 없는 밤: ${none.map(short).join(', ')}`:'모든 밤에 숙소가 있어요.'}</p><div class="end" style="margin-top:16px"><button data-close>닫기</button><button class="main" data-act="stayEdit" data-id="">숙소 추가</button></div>`}
 function stayForm(x,pick,item){if(!$('#dStay').open)$('#dStay').showModal();stayNow=x||null;stayPick=x||pick||null;stayFrom=item||null;stayTok++;$('#stayList').hidden=true;const f=$('#fStay');f.reset();f.hidden=false;f.querySelector('.err').hidden=true;$('#stayT').textContent=x?'숙소 수정':'숙소 추가';$('#delStay').hidden=!x;$('#stayFind').disabled=false;
  const ds=trip.days.slice(0,Math.max(1,trip.days.length-1)).map((_,i)=>dplus(trip.start,i)),free=d=>!nightOf(trip,d),want=item!=null&&ds[where(item)?.i],from=x?.from||(want&&free(want)?want:ds.find(free))||ds[0];
  H('from').innerHTML=ds.map((d,i)=>`<option value="${d}">${i+1}일차 ${short(d)}</option>`).join('');H('from').value=from;if(!H('from').value)H('from').value=ds[0];
- let n=0;for(let d=H('from').value;ds.includes(d)&&(free(d)||!n);d=dplus(d,1))n++;H('nights').value=x?.nights||n||1;H('in').value=x?x.in||'':'15:00';H('out').value=x?x.out||'':'11:00';H('amt').value=num(x?.cost)||'';H('cur').innerHTML=curOpts(CUR[x?.cur]?x.cur:homeCur());
+ let n=0;for(let d=H('from').value;ds.includes(d)&&(free(d)||!n);d=dplus(d,1))n++;H('nights').value=x?.nights||n||1;H('in').value=x?x.in||'':'15:00';H('out').value=x?x.out||'':'11:00';H('amt').value=num(x?.cost)||'';H('ppl').value=x?pplOf(x):pplOf({ppl:trip.ppl});H('cur').innerHTML=curOpts(CUR[x?.cur]?x.cur:homeCur());
  H('q').value=stayPick?.name||'';stayShow();stayView();if(!stayPick)H('q').focus()}
 function stayShow(l,msg){$('#stayRes').innerHTML=msg?`<p class="hint">${esc(msg)}</p>`:l?l.map((p,i)=>`<div class="res"><div><b>${esc(p.name)}</b><span>${[p.type,p.addr].filter(Boolean).map(esc).join(' · ')}</span></div><button type="button" data-pick="${i}">선택</button></div>`).join('')+osmNote():stayPick?`<div class="on"><b>${esc(stayPick.name)}</b><br>${esc(stayPick.addr||'지도에서 직접 넣은 위치')}</div>`:''}
 const stayNights=()=>Math.min(60,Math.max(0,Math.floor(+H('nights').value||0)));
-function stayView(){const n=stayNights(),f=H('from').value,a=dcount(trip.start,f);$('#staySum').textContent=n?`${a}일차 밤부터 ${n}박 · ${a+n}일차(${short(dplus(f,n))}) 체크아웃${n>1?` · ${a+1}~${a+n}일차 아침은 숙소에서 시작해요.`:''}`:''}
+function stayView(){const c=num(H('amt').value),k=pplOf({ppl:H('ppl').value});$('#stayCut').textContent=!c?'숙박비를 적으면 인원으로 나눠 예상 비용에 더해요.':k>1?`1인당 ${cash(c/k,H('cur').value)}만 예상 비용에 더해요.`:'숙박비 전체를 예상 비용에 더해요.';const n=stayNights(),f=H('from').value,a=dcount(trip.start,f);$('#staySum').textContent=n?`${a}일차 밤부터 ${n}박 · ${a+n}일차(${short(dplus(f,n))}) 체크아웃${n>1?` · ${a+1}~${a+n}일차 아침은 숙소에서 시작해요.`:''}`:''}
 let stayHits=[];
 async function stayFind(){const q=H('q').value.trim(),my=++stayTok,b=$('#stayFind');if(!q)return;b.disabled=true;stayShow(null,'숙소를 찾고 있어요.');
  try{const l=await findPlaces(q,6);if(my!==stayTok)return;stayHits=l;stayHits.length?stayShow(stayHits):stayShow(null,'찾지 못했어요. 도시 이름을 붙여보거나, 지도에서 위치를 눌러 추가한 뒤 ‘숙소로 등록’을 눌러주세요.')}
@@ -926,9 +939,9 @@ $('#stayRes').onclick=e=>{const i=e.target.dataset?.pick;if(i!=null){stayPick=st
 $('#fStay').addEventListener('input',stayView);
 H('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();stayFind()}});
 $('#fStay').onsubmit=e=>{e.preventDefault();const n=stayNights(),from=H('from').value,er=$('#fStay .err'),end=dplus(from,n),hit=stays(trip).find(x=>x!==stayNow&&x.from<end&&from<dplus(x.from,x.nights));
- const bad=!stayPick?'숙소 이름을 넣고 ‘찾기’를 눌러 숙소를 선택해주세요.':n<1?'몇 박인지 입력해주세요.':end>dplus(trip.start,Math.max(1,trip.days.length-1))?'여행 마지막 날보다 늦게 체크아웃해요. 숙박 일수를 줄여주세요.':hit?`‘${hit.name}’ 숙박 날짜와 겹쳐요.`:'';
+ const bad=!stayPick?'숙소 이름을 넣고 ‘찾기’를 눌러 숙소를 선택해주세요.':n<1?'몇 박인지 입력해주세요.':H('ppl').value&&!(+H('ppl').value>=1&&+H('ppl').value<=50)?'인원은 1명부터 50명까지 적어주세요.':H('amt').value.trim()&&!num(H('amt').value)&&!/^0+$/.test(H('amt').value.trim())?'숙박비는 숫자로 적어주세요.':end>dplus(trip.start,Math.max(1,trip.days.length-1))?'여행 마지막 날보다 늦게 체크아웃해요. 숙박 일수를 줄여주세요.':hit?`‘${hit.name}’ 숙박 날짜와 겹쳐요.`:'';
  if(bad){er.textContent=bad;er.hidden=false;er.scrollIntoView({block:'nearest'});return}
- const x=stayNow||{id:uid()},{name,addr,type,pid,lat,lng}=stayPick;Object.assign(x,{name,addr:addr||'',type:type||'',pid:pid||'',lat,lng,from,nights:n,in:H('in').value,out:H('out').value,cost:num(H('amt').value),cur:H('cur').value});
+ const x=stayNow||{id:uid()},{name,addr,type,pid,lat,lng}=stayPick;Object.assign(x,{name,addr:addr||'',type:type||'',pid:pid||'',lat,lng,from,nights:n,in:H('in').value,out:H('out').value,cost:num(H('amt').value),cur:H('cur').value,ppl:pplOf({ppl:H('ppl').value})});trip.ppl=x.ppl;
  if(!stayNow)trip.stays=[...stays(trip),x];if(stayFrom){const w=where(stayFrom);if(w)w.items.splice(w.n,1)}
  save();stayList();render();draw(true)};
 $('#delStay').onclick=()=>{const t=trip,old=t.stays,name=stayNow.name;t.stays=stays(t).filter(x=>x!==stayNow);save();$('#dStay').close();render();draw(false);toast(`‘${name}’ 숙소를 삭제했어요.`,()=>{t.stays=old;save();if(trip===t){render();draw(false)}})};
@@ -979,7 +992,7 @@ function mergeMine(n,o){const m=JSON.parse(JSON.stringify(n)),flat=t=>t.days.fla
  for(const k of ['rates','rateAt','cur','fareOff'])if(o[k]!=null)m[k]=o[k];
  for(const p of flat(m)){const q=old.get(p.id);if(!q)continue;if(n.hide?.memo&&!p.memo&&q.memo)p.memo=q.memo;if(n.hide?.cost&&!num(p.cost)&&num(q.cost)){p.cost=q.cost;p.cur=q.cur}}
  if(n.hide?.memo)o.days.forEach((d,i)=>{const day=dcount(m.start,dplus(o.start,i))-1,to=m.days[Math.max(0,Math.min(m.days.length-1,day))].items;d.items.forEach((p,k)=>{if(isNote(p)&&!flat(m).some(x=>x.id===p.id))to.splice(Math.min(k,to.length),0,p)})});
- if(n.hide?.cost){m.extras=[...(m.extras||[]),...(o.extras||[]).filter(x=>!(m.extras||[]).some(y=>y.id===x.id))];for(const k of ['stays','passes'])for(const x of m[k]||[]){const q=(o[k]||[]).find(y=>y.id===x.id);if(q&&!num(x.cost)&&num(q.cost)){x.cost=q.cost;x.cur=q.cur}}for(const k in m.mine||{})if(!m.mine[k].fare&&o.mine?.[k]?.fare)m.mine[k].fare=o.mine[k].fare}
+ if(n.hide?.cost){m.extras=[...(m.extras||[]),...(o.extras||[]).filter(x=>!(m.extras||[]).some(y=>y.id===x.id))];for(const k of ['stays','passes'])for(const x of m[k]||[]){const q=(o[k]||[]).find(y=>y.id===x.id);if(q&&!num(x.cost)&&num(q.cost)){x.cost=q.cost;x.cur=q.cur;if(q.ppl)x.ppl=q.ppl}}for(const k in m.mine||{})if(!m.mine[k].fare&&o.mine?.[k]?.fare)m.mine[k].fare=o.mine[k].fare}
  for(const k in m.mine||{}){const q=o.mine?.[k];if(q?.path&&q.text===m.mine[k].text){m.mine[k].path=q.path;m.mine[k].line=q.line}}
  m.id=o.id;if(o.sid)m.sid=o.sid;else delete m.sid;if(o.hide)m.hide=o.hide;else delete m.hide;return m}
 /* ---------- 표에서 가져오기 ---------- */
